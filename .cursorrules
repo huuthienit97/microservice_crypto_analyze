@@ -1,0 +1,282 @@
+# Microservice Architecture Rules for CryptoAnalyze
+
+## Project Overview
+This is a microservice-based application where each service is independent with its own database. Services communicate only through the API Gateway, never directly with each other.
+
+## Project Structure
+```
+cryptoAnalyze/
+├── api-gateway/          # Central API Gateway
+├── services/            # Individual microservices
+│   ├── user-service/
+│   ├── product-service/
+│   ├── order-service/
+│   ├── payment-service/
+│   ├── notification-service/
+│   └── analytics-service/
+├── admin-dashboard/     # Admin monitoring interface
+├── shared/             # Shared utilities and types
+└── docker-compose.yml  # Container orchestration
+```
+
+## Technology Stack
+- **Backend**: Node.js + TypeScript + Express
+- **Database**: PostgreSQL (one database per service)
+- **Cache**: Redis
+- **Container**: Docker + Docker Compose
+- **API Gateway**: Express-based with routing
+- **Frontend**: React + TypeScript + Material-UI
+- **Authentication**: JWT tokens
+- **Monitoring**: Health checks + metrics
+
+## Service Independence Rules
+- Each service MUST have its own package.json and dependencies
+- Each service MUST have its own database
+- Services MUST NOT communicate directly with each other
+- All external communication goes through API Gateway
+- Each service MUST have its own Docker container
+
+## Code Standards
+- Use TypeScript for ALL services and components
+- Follow RESTful API conventions (GET, POST, PUT, DELETE)
+- Implement proper error handling with try-catch blocks
+- Add comprehensive logging using winston or similar
+- Use environment variables for ALL configuration
+- Implement input validation using joi or similar
+- Use proper HTTP status codes (200, 201, 400, 401, 404, 500)
+
+## Database Rules
+- Each service has its own PostgreSQL database
+- Use database migrations for schema changes
+- Implement proper indexing for performance
+- Use connection pooling (pg-pool)
+- Never share databases between services
+- Use database names: user_db, product_db, order_db, payment_db, notification_db, analytics_db
+
+## API Gateway Rules
+- ALL external requests MUST go through API Gateway
+- ALL inter-service communication MUST go through API Gateway
+- Implement JWT authentication middleware
+- Add rate limiting (express-rate-limit)
+- Handle CORS properly
+- Route requests to appropriate services based on path
+- Implement request/response logging
+- Add health check endpoint at /health
+- Implement service-to-service routing
+- Add circuit breakers for each service
+- Implement request forwarding with proper headers
+- Log all inter-service communications
+
+## Service Communication Rules
+- Services communicate via HTTP REST APIs through API Gateway ONLY
+- NEVER use direct service-to-service HTTP calls (e.g., axios.post('http://localhost:3004/...'))
+- Use message queues (Redis/RabbitMQ) for async communication
+- Implement circuit breaker pattern for resilience
+- Use service discovery for dynamic routing
+- Implement retry logic with exponential backoff
+- When implementing new services, update API Gateway routing configuration
+- All inter-service communication MUST go through API Gateway endpoints
+
+## API Gateway Implementation Rules
+- API Gateway is the SINGLE entry point for all external requests
+- Route requests to services based on path patterns:
+  - /api/auth/* → auth-service
+  - /api/users/* → user-service  
+  - /api/emails/* → email-service
+  - /api/notifications/* → notification-service
+- Implement service-to-service communication through Gateway:
+  - auth-service → email-service via /api/emails/webhooks/user-registered
+  - user-service → notification-service via /api/notifications/events
+- When adding new services, update Gateway routing configuration
+- Use internal API keys for service-to-service authentication
+- Implement request forwarding with proper headers
+- Add service health checks and circuit breakers
+- Log all inter-service communications
+
+## New Service Integration Rules
+When implementing a new microservice:
+
+1. **Service Implementation:**
+   - Create service with standard structure (controllers, services, routes)
+   - Implement /health endpoint
+   - Add to docker-compose.yml
+   - Create service-specific database
+
+2. **API Gateway Integration:**
+   - Add routing rules in api-gateway/src/routes/
+   - Update service discovery configuration
+   - Add health check monitoring
+   - Implement circuit breaker for new service
+
+3. **Service Communication:**
+   - Use API Gateway endpoints for inter-service calls
+   - Example: auth-service → email-service via Gateway
+   - Never use direct HTTP calls between services
+   - Implement proper error handling and retries
+
+4. **Configuration:**
+   - Add service URL to Gateway config
+   - Update environment variables
+   - Add service to monitoring dashboard
+
+## Service-to-Service Communication Patterns
+
+### ❌ WRONG - Direct Service Calls
+```typescript
+// DON'T DO THIS
+const response = await axios.post('http://localhost:3004/api/emails/send', data);
+```
+
+### ✅ CORRECT - Through API Gateway
+```typescript
+// DO THIS INSTEAD
+const response = await axios.post('http://localhost:3000/api/emails/send', data, {
+  headers: {
+    'X-Internal-Service': 'auth-service',
+    'Authorization': `Bearer ${internalApiKey}`
+  }
+});
+```
+
+### Service Communication Examples:
+- **auth-service → email-service**: `POST /api/emails/webhooks/user-registered`
+- **user-service → notification-service**: `POST /api/notifications/events`
+- **payment-service → email-service**: `POST /api/emails/send`
+- **order-service → notification-service**: `POST /api/notifications/queue`
+
+### API Gateway Routing Configuration:
+```typescript
+// api-gateway/src/routes/index.ts
+app.use('/api/auth', authServiceProxy);
+app.use('/api/users', userServiceProxy);
+app.use('/api/emails', emailServiceProxy);
+app.use('/api/notifications', notificationServiceProxy);
+```
+
+## Migration from Direct Service Calls to API Gateway
+
+### Current Implementation (TO BE FIXED):
+```typescript
+// services/auth-service/src/services/auth.service.ts
+const response = await axios.post(
+  `${config.services.emailServiceUrl}/api/emails/webhooks/user-registered`,
+  data
+);
+```
+
+### Target Implementation (CORRECT):
+```typescript
+// services/auth-service/src/services/auth.service.ts
+const response = await axios.post(
+  `${config.services.apiGatewayUrl}/api/emails/webhooks/user-registered`,
+  data,
+  {
+    headers: {
+      'X-Internal-Service': 'auth-service',
+      'Authorization': `Bearer ${config.services.internalApiSecret}`
+    }
+  }
+);
+```
+
+### Migration Steps:
+1. **Update service configs** to use API Gateway URL instead of direct service URLs
+2. **Add internal service headers** for authentication
+3. **Update API Gateway** to handle service-to-service routing
+4. **Remove direct service URLs** from environment variables
+5. **Test all inter-service communications** through Gateway
+
+## Health Check Requirements
+- Each service MUST have /health endpoint
+- Health check should verify database connectivity
+- Return service status, uptime, and dependencies
+- Use format: { status: 'healthy', timestamp: '...', dependencies: {...} }
+
+## Security Rules
+- Use JWT for authentication across all services
+- Implement proper input validation and sanitization
+- Use HTTPS in production
+- Implement rate limiting per IP/user
+- Sanitize all database inputs
+- Use environment variables for secrets
+- Implement proper CORS policies
+
+## Admin Dashboard Rules
+- Monitor ALL services health status
+- Display real-time service metrics
+- Show error logs and debugging information
+- Implement WebSocket for real-time updates
+- Display database connection status
+- Show API Gateway routing information
+
+## Error Handling Rules
+- Use consistent error response format
+- Log all errors with proper context
+- Implement proper HTTP status codes
+- Return user-friendly error messages
+- Implement error tracking and monitoring
+
+## Testing Requirements
+- Unit tests for each service
+- Integration tests for API endpoints
+- Health check tests for all services
+- Load testing for critical services
+- Database connection tests
+
+## Docker Rules
+- Each service has its own Dockerfile
+- Use multi-stage builds for optimization
+- Use .dockerignore files
+- Implement proper health checks in containers
+- Use docker-compose for local development
+
+## Environment Configuration
+- Use .env files for each service
+- Never commit secrets to version control
+- Use different configs for dev/staging/production
+- Implement proper environment validation
+
+## Logging Rules
+- Use structured logging (JSON format)
+- Include request ID for tracing
+- Log all API calls and responses
+- Implement log rotation
+- Use different log levels (error, warn, info, debug)
+
+## Performance Rules
+- Implement database connection pooling
+- Use Redis for caching
+- Implement proper indexing
+- Use compression for API responses
+- Implement request timeouts
+- Monitor memory usage
+
+## Development Workflow
+- Each service can be developed independently
+- Use shared types and interfaces from /shared
+- Implement proper API versioning
+- Use semantic versioning for releases
+- Document all API endpoints
+
+## Monitoring and Observability
+- Implement metrics collection
+- Use health check endpoints
+- Monitor database connections
+- Track API response times
+- Implement alerting for failures
+- Use centralized logging
+
+## Code Quality
+- Use ESLint and Prettier for code formatting
+- Implement proper TypeScript types
+- Use meaningful variable and function names
+- Add comprehensive comments for complex logic
+- Follow SOLID principles
+- Implement proper error boundaries
+
+## API Documentation
+- Document all endpoints with examples
+- Use OpenAPI/Swagger specifications
+- Include request/response schemas
+- Document authentication requirements
+- Provide error response examples

@@ -1,0 +1,123 @@
+import { createProxyMiddleware } from 'http-proxy-middleware';
+import { config } from '../config';
+import { logger, serviceLogger } from '../utils/logger';
+import { circuitBreakerManager } from '../utils/circuitBreaker';
+import { serviceRegistry } from '../utils/serviceRegistry';
+
+const userServiceConfig = {
+  target: config.services.userServiceUrl,
+  changeOrigin: true,
+  timeout: config.proxy.timeout,
+  retryAttempts: config.proxy.retryAttempts,
+  onError: (err: Error, req: any, res: any) => {
+    logger.error('User Service Proxy Error', {
+      error: err.message,
+      url: req.url,
+      method: req.method
+    });
+    
+    res.status(502).json({
+      success: false,
+      message: 'User service temporarily unavailable',
+      service: 'user-service'
+    });
+  },
+  onProxyReq: (proxyReq: any, req: any, res: any) => {
+    // Add internal service header for service-to-service communication
+    if (req.isInternal) {
+      proxyReq.setHeader('X-Internal-Service', req.serviceName || 'api-gateway');
+    }
+    
+    // Ensure JSON body is forwarded to target service when bodyParser has read it
+    try {
+      const method: string = (req.method || '').toUpperCase();
+      const hasBodyMethod = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
+      if (hasBodyMethod && req.body && Object.keys(req.body).length > 0) {
+        const bodyData = JSON.stringify(req.body);
+        proxyReq.setHeader('Content-Type', 'application/json');
+        proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
+        proxyReq.write(bodyData);
+        try { proxyReq.end(); } catch {}
+      }
+    } catch (e: any) {
+      logger.warn('Failed to forward request body to user-service', { error: e.message });
+    }
+
+    serviceLogger.proxyRequest('user-service', req.method, req.url, 0, 0);
+  },
+  onProxyRes: (proxyRes: any, req: any, res: any) => {
+    const startTime = req.startTime || Date.now();
+    const responseTime = Date.now() - startTime;
+    
+    serviceLogger.proxyRequest('user-service', req.method, req.url, proxyRes.statusCode, responseTime);
+  }
+};
+
+// Create circuit breaker for user service
+const userServiceBreaker = circuitBreakerManager.getBreaker('user-service', {
+  timeout: config.circuitBreaker.timeout,
+  threshold: config.circuitBreaker.threshold,
+  resetTimeout: config.circuitBreaker.resetTimeout
+});
+
+// Enhanced proxy with circuit breaker
+const userServiceProxy = createProxyMiddleware({
+  ...userServiceConfig,
+  router: async (req: any) => {
+    // Check circuit breaker
+    if (userServiceBreaker.isOpen()) {
+      throw new Error('User service circuit breaker is OPEN');
+    }
+
+    // Get service URL from registry
+    const service = serviceRegistry.getService('user-service');
+    if (!service) {
+      throw new Error('User service not found in registry');
+    }
+
+    return service.url;
+  },
+  onError: async (err: Error, req: any, res: any) => {
+    logger.error('User Service Proxy Error', {
+      error: err.message,
+      url: req.url,
+      method: req.method,
+      circuitBreakerState: userServiceBreaker.getState()
+    });
+
+    // Check if we should trigger circuit breaker
+    if (err.message.includes('ECONNREFUSED') || err.message.includes('ETIMEDOUT')) {
+      try {
+        await userServiceBreaker.execute(async () => {
+          throw new Error('Service unavailable');
+        });
+      } catch (circuitError) {
+        // Circuit breaker triggered
+      }
+    }
+
+    res.status(502).json({
+      success: false,
+      message: 'User service temporarily unavailable',
+      service: 'user-service',
+      error: err.message
+    });
+  }
+});
+
+// Health check for user service
+export const checkUserServiceHealth = async (): Promise<boolean> => {
+  try {
+    return await serviceRegistry.isHealthy('user-service');
+  } catch (error) {
+    logger.error('User service health check failed', { error });
+    return false;
+  }
+};
+
+// Get user service status
+export const getUserServiceStatus = () => {
+  return serviceRegistry.getHealthStatus('user-service');
+};
+
+export default userServiceProxy;
