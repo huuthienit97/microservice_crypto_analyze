@@ -11,6 +11,9 @@ import emailServiceProxy from '../proxies/emailServiceProxy';
 // Import health routes
 import healthRoutes from './health.routes';
 
+// Import docs routes
+import docsRoutes from './docs.routes';
+
 const router = Router();
 
 // Apply middleware to all routes
@@ -22,6 +25,9 @@ router.use(logInternalCommunication);
 
 // Health check routes (no authentication required)
 router.use('/health', healthRoutes);
+
+// API Documentation routes (no authentication required)
+router.use('/api/docs', docsRoutes);
 
 // Service routing
 // Auth Service Routes: /api/auth/*

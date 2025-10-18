@@ -40,7 +40,11 @@ const limiter = rateLimit({
     retryAfter: Math.ceil(config.rateLimit.windowMs / 1000)
   },
   standardHeaders: true,
-  legacyHeaders: false
+  legacyHeaders: false,
+  skip: (req) => {
+    // Skip rate limiting for health checks
+    return req.path.startsWith('/health');
+  }
 });
 app.use(limiter);
 

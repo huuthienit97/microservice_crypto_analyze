@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
-import { Container } from '@mui/material';
+import { Container, Tabs, Tab, Box } from '@mui/material';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Login from './components/Login';
 import AppLayout from './components/Layout/AppLayout';
 import ServiceOverview from './components/ServiceOverview';
 import ServiceMetrics from './components/ServiceMetrics';
 import CircuitBreakerStatus from './components/CircuitBreakerStatus';
+import ApiTestingDashboard from './components/ApiTesting/ApiTestingDashboard';
 import { useRealtimeHealth } from './hooks/useRealtimeHealth';
 
 const theme = createTheme({
@@ -131,14 +132,46 @@ const theme = createTheme({
 
 const Dashboard: React.FC = () => {
   const { refresh, lastUpdate, loading } = useRealtimeHealth(5000);
+  const [tabValue, setTabValue] = useState(0);
+
+  const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
+    setTabValue(newValue);
+  };
+
+  const renderTabContent = () => {
+    switch (tabValue) {
+      case 0:
+        return (
+          <Container maxWidth="xl">
+            <ServiceOverview />
+            <ServiceMetrics />
+            <CircuitBreakerStatus />
+          </Container>
+        );
+      case 1:
+        return <ApiTestingDashboard />;
+      default:
+        return null;
+    }
+  };
 
   return (
     <AppLayout onRefresh={refresh} lastUpdate={lastUpdate} loading={loading}>
-      <Container maxWidth="xl">
-        <ServiceOverview />
-        <ServiceMetrics />
-        <CircuitBreakerStatus />
-      </Container>
+      <Box>
+        <Tabs 
+          value={tabValue} 
+          onChange={handleTabChange}
+          sx={{ 
+            borderBottom: 1, 
+            borderColor: 'divider',
+            mb: 3
+          }}
+        >
+          <Tab label="Service Overview" />
+          <Tab label="API Testing" />
+        </Tabs>
+        {renderTabContent()}
+      </Box>
     </AppLayout>
   );
 };

@@ -4,8 +4,8 @@
   "description": "Authentication Service for CryptoAnalyze Microservice Architecture",
   "main": "dist/app.js",
   "scripts": {
-    "start": "node dist/app.js",
-    "dev": "nodemon src/app.ts",
+    "start": "node dist/server.js",
+    "dev": "nodemon src/server.ts",
     "build": "tsc",
     "test": "jest",
     "migrate": "node dist/migrations/migrate.js"

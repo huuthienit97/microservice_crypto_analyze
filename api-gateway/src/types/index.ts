@@ -133,3 +133,25 @@ export interface ServiceDiscovery {
   getAllServices(): ServiceConfig[];
   isHealthy(serviceName: string): Promise<boolean>;
 }
+
+// API Documentation types
+export interface ApiParameter {
+  name: string;
+  type: 'string' | 'number' | 'boolean' | 'object' | 'array' | 'file';
+  required: boolean;
+  in: 'body' | 'query' | 'path' | 'header';
+  description?: string;
+  example?: any;
+}
+
+export interface ApiEndpoint {
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+  path: string;
+  description: string;
+  category: string;
+  service: 'auth-service' | 'user-service' | 'email-service';
+  parameters: ApiParameter[];
+  authenticationRequired: boolean;
+  rateLimited?: boolean;
+  tags?: string[];
+}
