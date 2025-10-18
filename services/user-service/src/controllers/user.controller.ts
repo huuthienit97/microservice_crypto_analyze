@@ -166,7 +166,7 @@ export class UserController {
     const authHeader = req.headers.authorization;
     const token = authHeader && authHeader.split(' ')[1];
     
-    if (!token || token !== config.internalApi.secret) {
+    if (!token || token !== config.services.internalApiSecret) {
       return res.status(401).json({
         success: false,
         message: 'Unauthorized - Invalid internal API secret'

@@ -34,6 +34,11 @@ export const config = {
     internalApiSecret: process.env.INTERNAL_API_SECRET || 'internal-service-secret-key',
   },
 
+  // Feature flags
+  features: {
+    skipEmailVerification: process.env.SKIP_EMAIL_VERIFICATION === 'true',
+  },
+
   // Logging configuration
   logging: {
     level: process.env.LOG_LEVEL || 'info',

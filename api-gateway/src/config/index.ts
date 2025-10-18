@@ -15,6 +15,7 @@ export const config = {
     authServiceUrl: process.env.AUTH_SERVICE_URL || 'http://localhost:3003',
     userServiceUrl: process.env.USER_SERVICE_URL || 'http://localhost:3002',
     emailServiceUrl: process.env.EMAIL_SERVICE_URL || 'http://localhost:3004',
+    adminDashboardUrl: process.env.ADMIN_DASHBOARD_URL || 'http://localhost:3005',
   },
 
   // Authentication
@@ -31,7 +32,10 @@ export const config = {
 
   // CORS configuration
   cors: {
-    origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+    origin: [
+      process.env.CORS_ORIGIN || 'http://localhost:3000',
+      process.env.ADMIN_DASHBOARD_URL || 'http://localhost:3005'
+    ],
     credentials: process.env.CORS_CREDENTIALS === 'true',
   },
 

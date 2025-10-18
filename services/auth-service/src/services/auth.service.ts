@@ -144,10 +144,19 @@ export class AuthService {
         throw new AppError('Account is deactivated', 401);
       }
 
-      // Check if email is verified
+      // Check if email is verified (skip when feature flag enabled)
       if (!credentials.email_verified) {
-        await this.logLoginAttempt(credentials.user_id, loginData.email, ipAddress, userAgent, false, 'Email not verified');
-        throw new AppError('Please verify your email before logging in', 403);
+        if (!config.features?.skipEmailVerification) {
+          await this.logLoginAttempt(
+            credentials.user_id,
+            loginData.email,
+            ipAddress,
+            userAgent,
+            false,
+            'Email not verified'
+          );
+          throw new AppError('Please verify your email before logging in', 403);
+        }
       }
 
       // Verify password

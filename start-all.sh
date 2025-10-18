@@ -53,9 +53,12 @@ start_service "User Service" "services/user-service" "3002"
 # 4. Start Email Service
 start_service "Email Service" "services/email-service" "3004"
 
+# 5. Start Admin Dashboard
+start_service "Admin Dashboard" "admin-dashboard" "3005"
+
 # Wait for services to start
 echo -e "${YELLOW}⏳ Waiting for services to initialize...${NC}"
-sleep 15
+sleep 20
 
 # Check service status
 echo -e "${BLUE}🔍 Checking Service Status...${NC}"
@@ -78,6 +81,7 @@ check_service "API Gateway" "http://localhost:3000"
 check_service "Auth Service" "http://localhost:3003"
 check_service "User Service" "http://localhost:3002"
 check_service "Email Service" "http://localhost:3004"
+check_service "Admin Dashboard" "http://localhost:3005"
 
 # Check services through Gateway
 echo -e "${BLUE}🔍 Checking Services through Gateway...${NC}"
@@ -94,6 +98,7 @@ echo "- API Gateway: http://localhost:3000"
 echo "- Auth Service: http://localhost:3003"
 echo "- User Service: http://localhost:3002"
 echo "- Email Service: http://localhost:3004"
+echo "- Admin Dashboard: http://localhost:3005"
 echo ""
 echo -e "${GREEN}📋 API Endpoints:${NC}"
 echo "- Health Check: http://localhost:3000/health"
@@ -101,6 +106,11 @@ echo "- API Documentation: http://localhost:3000/api"
 echo "- Auth API: http://localhost:3000/api/auth"
 echo "- User API: http://localhost:3000/api/users"
 echo "- Email API: http://localhost:3000/api/emails"
+echo ""
+echo -e "${GREEN}🎛️ Admin Dashboard:${NC}"
+echo "- Dashboard: http://localhost:3005"
+echo "- Login with your admin credentials"
+echo "- Real-time monitoring of all services"
 echo ""
 echo -e "${YELLOW}📧 Email Configuration:${NC}"
 echo "- SMTP: Gmail (mystic.notify@gmail.com)"

@@ -48,7 +48,30 @@ const authServiceConfig = {
   onProxyRes: (proxyRes: any, req: any, res: any) => {
     const startTime = req.startTime || Date.now();
     const responseTime = Date.now() - startTime;
-    
+
+    // Strip downstream CORS headers to avoid conflicts; Gateway owns CORS
+    try {
+      if (proxyRes.headers) {
+        delete proxyRes.headers['access-control-allow-origin'];
+        delete proxyRes.headers['access-control-allow-credentials'];
+        delete proxyRes.headers['access-control-allow-headers'];
+        delete proxyRes.headers['access-control-allow-methods'];
+        delete proxyRes.headers['vary'];
+      }
+
+      // Set Gateway CORS headers based on allowed origins
+      const requestOrigin = req.headers.origin as string | undefined;
+      const allowedOrigins = Array.isArray(config.cors.origin) ? config.cors.origin : [config.cors.origin];
+      if (requestOrigin && allowedOrigins.includes(requestOrigin)) {
+        res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+        if (config.cors.credentials) {
+          res.setHeader('Access-Control-Allow-Credentials', 'true');
+        }
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Internal-Service');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      }
+    } catch {}
+
     serviceLogger.proxyRequest('auth-service', req.method, req.url, proxyRes.statusCode, responseTime);
   }
 };
