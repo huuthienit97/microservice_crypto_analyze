@@ -15,6 +15,7 @@ export const config = {
     authServiceUrl: process.env.AUTH_SERVICE_URL || 'http://localhost:3003',
     userServiceUrl: process.env.USER_SERVICE_URL || 'http://localhost:3002',
     emailServiceUrl: process.env.EMAIL_SERVICE_URL || 'http://localhost:3004',
+    rbacServiceUrl: process.env.RBAC_SERVICE_URL || 'http://localhost:3006',
     adminDashboardUrl: process.env.ADMIN_DASHBOARD_URL || 'http://localhost:3005',
   },
 

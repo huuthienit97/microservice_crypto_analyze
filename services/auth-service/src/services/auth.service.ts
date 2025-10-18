@@ -104,6 +104,9 @@ export class AuthService {
       authLogger.userRegistered(userResponse.id, registerData.email);
       authLogger.sessionCreated(userResponse.id, sessionId);
 
+      // Assign default "user" role
+      await this.assignDefaultRole(userResponse.id);
+
       const response: AuthResponse = {
         access_token: accessToken,
         refresh_token: refreshToken,
@@ -554,6 +557,49 @@ export class AuthService {
    */
   private generateSessionId(): string {
     return require('crypto').randomBytes(32).toString('hex');
+  }
+
+  /**
+   * Assign default "user" role to new user
+   */
+  private async assignDefaultRole(userId: string): Promise<void> {
+    try {
+      // Get "user" role ID from RBAC service
+      const rolesResponse = await axios.get(
+        `${config.services.apiGatewayUrl}/api/rbac/roles/internal`,
+        {
+          headers: {
+            'X-Internal-Service': 'auth-service',
+            'Authorization': `Bearer ${config.services.internalApiSecret}`
+          }
+        }
+      );
+      
+      const userRole = rolesResponse.data.data.find((r: any) => r.name === 'user');
+      if (!userRole) {
+        logger.error('Default user role not found');
+        return;
+      }
+
+      // Assign role to user
+      await axios.post(
+        `${config.services.apiGatewayUrl}/api/rbac/internal/users/${userId}/roles`,
+        {
+          roleId: userRole.id,
+          assignedBy: userId // Self-assigned during registration
+        },
+        {
+          headers: {
+            'X-Internal-Service': 'auth-service',
+            'Authorization': `Bearer ${config.services.internalApiSecret}`
+          }
+        }
+      );
+      
+      logger.info('Default role assigned', { userId, role: 'user' });
+    } catch (error: any) {
+      logger.error('Failed to assign default role', { userId, error: error.message });
+    }
   }
 }
 

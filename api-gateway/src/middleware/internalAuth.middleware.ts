@@ -22,7 +22,7 @@ export const authenticateInternalService = (req: InternalRequest, res: Response,
   }
 
   // Validate internal service header
-  const validServices = ['auth-service', 'user-service', 'email-service', 'api-gateway'];
+  const validServices = ['auth-service', 'user-service', 'email-service', 'rbac-service', 'api-gateway'];
   if (!validServices.includes(internalServiceHeader)) {
     logger.warn('Invalid internal service header', {
       service: internalServiceHeader,

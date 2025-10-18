@@ -125,6 +125,13 @@ export class ServiceRegistry implements ServiceDiscovery {
         healthEndpoint: '/health',
         timeout: 5000,
         retryAttempts: 3
+      },
+      {
+        name: 'rbac-service',
+        url: process.env.RBAC_SERVICE_URL || 'http://localhost:3006',
+        healthEndpoint: '/health',
+        timeout: 5000,
+        retryAttempts: 3
       }
     ];
 
